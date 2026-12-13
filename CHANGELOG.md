@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.9.3](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.3)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.2...v0.9.3)
+
+### Bug Fixes
+
+- **deps**: update module golang.org/x/tools to v0.54.0 ([9755c1f](https://gitlab.com/phpboyscout/go/controls/-/commit/9755c1fa470e0d68b47f7ca896e76d1b7c5f4366))
+
 ## [v0.9.2](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.2)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.1...v0.9.2)
