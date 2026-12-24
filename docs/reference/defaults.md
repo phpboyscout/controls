@@ -30,7 +30,8 @@ rest are internal values applied when you leave a field at zero.
 ## Restart policy defaults
 
 Each field's default applies when you leave it at zero, so
-`RestartPolicy{MaxRestarts: 5}` gets the 1s/30s/30s timings below.
+`RestartPolicy{MaxRestarts: 5}` gets the 1s/30s/30s timings below. A negative
+value selects it too.
 
 | Field | Default when zero | Notes |
 |---|---|---|

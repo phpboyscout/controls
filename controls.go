@@ -229,7 +229,8 @@ func WithReadiness(fn ProbeFunc) ServiceOption {
 	}
 }
 
-// RestartPolicy defines how a service should be restarted on failure.
+// RestartPolicy defines how a service should be restarted on failure. A zero or
+// negative duration selects its default.
 type RestartPolicy struct {
 	MaxRestarts            int
 	InitialBackoff         time.Duration
@@ -237,7 +238,7 @@ type RestartPolicy struct {
 	HealthFailureThreshold int
 	HealthCheckInterval    time.Duration
 	// RestartResetInterval is how long a service must run healthily before its
-	// consecutive-failure restart counter is reset to zero. Zero selects
+	// consecutive-failure restart counter is reset to zero, by default
 	// DefaultRestartResetInterval. The count therefore measures consecutive
 	// failures, not lifetime restarts.
 	RestartResetInterval time.Duration

@@ -178,10 +178,7 @@ func (q *Services) monitorHealth(ctx context.Context, index int, srv Service,
 		return false, nil
 	}
 
-	healthInterval := srv.RestartPolicy.HealthCheckInterval
-	if healthInterval == 0 {
-		healthInterval = defaultHealthInterval
-	}
+	healthInterval := positiveOr(srv.RestartPolicy.HealthCheckInterval, defaultHealthInterval)
 
 	healthFailures := 0
 
@@ -538,29 +535,25 @@ type restartTimings struct {
 // initialBackoff resolves the starting backoff for a policy, applying the default
 // when unset. Shared by the initial timings and the post-healthy-run reset.
 func initialBackoff(p *RestartPolicy) time.Duration {
-	if p.InitialBackoff == 0 {
-		return defaultInitialBackoff
+	return positiveOr(p.InitialBackoff, defaultInitialBackoff)
+}
+
+// positiveOr is d, or fallback when d is not positive: a negative wait returns
+// at once, which would turn the loop it paces into a busy one.
+func positiveOr(d, fallback time.Duration) time.Duration {
+	if d <= 0 {
+		return fallback
 	}
 
-	return p.InitialBackoff
+	return d
 }
 
 func resolveRestartTimings(p *RestartPolicy) restartTimings {
-	t := restartTimings{
+	return restartTimings{
 		backoff:       initialBackoff(p),
-		maxBackoff:    p.MaxBackoff,
-		resetInterval: p.RestartResetInterval,
+		maxBackoff:    positiveOr(p.MaxBackoff, defaultMaxBackoff),
+		resetInterval: positiveOr(p.RestartResetInterval, DefaultRestartResetInterval),
 	}
-
-	if t.maxBackoff == 0 {
-		t.maxBackoff = defaultMaxBackoff
-	}
-
-	if t.resetInterval == 0 {
-		t.resetInterval = DefaultRestartResetInterval
-	}
-
-	return t
 }
 
 // runOnceWithRestart performs a single supervised run. It returns the Start error,
