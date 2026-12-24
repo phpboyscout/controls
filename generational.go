@@ -135,6 +135,9 @@ type installed[R any] struct {
 
 	releaseOnce sync.Once
 	done        chan struct{} // closed when Release has returned nil
+
+	// lastFailure is what the latest failed attempt at Release returned.
+	lastFailure atomic.Pointer[error]
 }
 
 // Start builds a generation and installs it.
@@ -298,7 +301,12 @@ func (g *Generational[R]) Stop(ctx context.Context) error {
 
 	g.dispose(ctx, inst)
 
-	return releaseResult(ctx, inst.done)
+	err := releaseResult(ctx, inst.done)
+	if failure := inst.lastFailure.Load(); err != nil && failure != nil {
+		return errors.Join(err, *failure)
+	}
+
+	return err
 }
 
 // releaseResult reports whether the release finished within ctx. Past the
@@ -338,7 +346,7 @@ func (g *Generational[R]) releaseNow(parent context.Context, value R) error {
 
 	for attempt := range releaseAttempts {
 		ctx, cancel := context.WithTimeout(detached, g.releaseBudget())
-		err := g.Release(ctx, value)
+		err := g.callRelease(ctx, value)
 
 		cancel()
 
@@ -361,7 +369,14 @@ func (g *Generational[R]) dispose(parent context.Context, inst *installed[R]) {
 		go func() {
 			for {
 				ctx, cancel := context.WithTimeout(detached, g.releaseBudget())
-				err := g.Release(ctx, inst.value)
+
+				err := g.callRelease(ctx, inst.value)
+				if err != nil {
+					inst.lastFailure.Store(&err)
+					// Waits out the attempt, or a Release that fails at once
+					// is retried in a busy loop.
+					<-ctx.Done()
+				}
 
 				cancel()
 
@@ -373,6 +388,18 @@ func (g *Generational[R]) dispose(parent context.Context, inst *installed[R]) {
 			close(inst.done)
 		}()
 	})
+}
+
+// callRelease runs Release and reports a panic in it as an error, because the
+// disposer's goroutine has no caller to recover it.
+func (g *Generational[R]) callRelease(ctx context.Context, value R) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Newf("controls: release %w: %v", ErrPanicked, r)
+		}
+	}()
+
+	return g.Release(ctx, value)
 }
 
 // releaseBudget is what one call to Release gets. Zero and negative both

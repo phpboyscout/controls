@@ -103,7 +103,8 @@ generation whose `Probe` fails.
 5. Returns `nil` when `Release` has succeeded, or `ErrStopTimeout` when `ctx`
    expires first. A release that has finished by the time `Stop` reports is
    `nil`, even past the budget. On `ErrStopTimeout` the generation is still
-   being released in the background, and the next `Start` waits for that.
+   being released in the background, and the next `Start` waits for that. When
+   an attempt at `Release` has failed, its error is joined to `ErrStopTimeout`.
 
 `Stop` is idempotent. A second `Stop` finds no live generation and returns
 `nil` immediately, without waiting for the first call's release; a `Start` after
@@ -126,6 +127,12 @@ prevent.
 |---|---|---|---|
 | `Stop` (the disposer) | `ReleaseAttempt`, 250ms when zero | unbounded, until `Release` returns `nil` | detached from the caller's: values survive for tracing and logging, cancellation does not |
 | a `Start` that lost a race | `ReleaseAttempt`, 250ms when zero | 4, then the error is returned wrapped | the losing `Start`'s own context, likewise detached |
+
+A failed attempt is followed by the next once its budget has run out, so a
+`Release` that fails at once is called every `ReleaseAttempt`, not in a loop. A
+losing `Start` holds its caller up, so it retries at once instead. A panic in
+`Release` is recovered on both paths, and counts as a failed attempt whose error
+wraps `ErrPanicked`.
 
 The disposer never abandons, on purpose. An unreleased generation left behind is
 how a resource the next generation will duplicate stays alive, and a duplicate
