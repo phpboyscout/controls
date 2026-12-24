@@ -50,10 +50,11 @@ readiness reports fall back to `Status` only when the specific probe is absent.
 > than crashing the process, but a slow probe stalls the whole report. Keep them
 > fast, and apply your own timeout inside the probe if it does I/O.
 >
-> That recovery is narrower than it looks: a panic inside a standalone
-> `HealthCheck.Check`, or inside a `WithStatus` probe being polled by the restart
-> supervisor, is **not** recovered and takes the process down. Recover inside
-> your own function if the work can panic.
+> A panic in a standalone `HealthCheck.Check` is recovered too, and reported as
+> unhealthy. So is one in a `WithStatus` probe polled by the restart supervisor,
+> where it counts as a breach at once, or as one failure under
+> `WithProbePanicsAsFailures`. A panic on a goroutine your function starts is
+> yours to recover: nothing here can.
 
 ## Standalone health checks
 

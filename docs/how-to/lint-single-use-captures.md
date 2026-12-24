@@ -59,7 +59,7 @@ recognises:
 An alias of a listed type, and a pointer to one, count as the type.
 
 The single-use types are `*grpc.Server`, `*http.Server`, `*controls.Supervisor`,
-`net.Listener` and `*net.TCPListener`.
+`net.Listener`, `*net.TCPListener` and `*net.UnixListener`.
 
 ## Fix it
 

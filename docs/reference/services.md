@@ -190,7 +190,7 @@ type ServiceInfo struct {
 | Field | Meaning |
 |---|---|
 | `Name` | The id passed to `Register`. |
-| `RestartCount` | **Consecutive** failures so far, not lifetime restarts. Reset to zero when a run lasts at least `RestartResetInterval`. |
+| `RestartCount` | **Consecutive** failures so far, not lifetime restarts. Written when a restart is scheduled, so it keeps its last value while a service that recovered carries on running. The first failure after a run of at least `RestartResetInterval` counts from one again. |
 | `LastStarted` | When the most recent run began. |
 | `LastStopped` | When the most recent run returned. Set on every return, including a clean start that is still serving in the background, so it is not evidence the service has stopped. |
 | `Error` | The most recent classified error, or once the supervisor gave up the `max restarts exceeded` error, which `errors.Is` matches against `ErrRestartsExhausted` and against the last error. `nil` after a clean run. |

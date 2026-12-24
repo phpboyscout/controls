@@ -114,7 +114,7 @@ shutdown, so a callback calling `Stop` waited for itself, under a doc comment
 promising it could not. The corollary is worth saying plainly: `Stop` returning
 does not mean every callback has finished.
 
-## A child's panic is recovered; a service's is not
+## A panic is recovered on the goroutine that made the call
 
 A child runs on a goroutine the supervisor launched, behind a `recover` that
 converts the panic into an error, counts it separately, and feeds it to the
@@ -123,11 +123,10 @@ ends the process, so a supervisor that launches a goroutine and leaves it
 unguarded has contained nothing. It has moved where the crash comes from.
 
 It is the same line the package already draws around every other
-caller-supplied function it runs on its own goroutine: a stop callback and a
-probe on the report path are recovered for the same reason. A `Service`'s
-`StartFunc` is the exception, and the asymmetry is deliberate. The controller
-does not launch a service's work behind a boundary of its own; a panic there is
-the process's panic.
+caller-supplied function it runs on its own goroutine: a `Service`'s
+`StartFunc`, a stop callback, a probe and a health check are recovered for the
+same reason. The boundary is that goroutine. A panic on one your `StartFunc`
+starts itself is the process's panic, because Go lets nothing else recover it.
 
 A panic is still a defect. `Failure.Panicked` and `ChildStatus.Panics` keep it
 apart from an error return, because a bug and a capacity problem want different
