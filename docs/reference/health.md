@@ -57,6 +57,8 @@ timeout. A `Check` that ignores its context cannot hang a report or wedge the
 poller: at expiry the run records `CheckResult{Status: CheckUnhealthy, Message:
 "health check timed out"}` and the abandoned goroutine is left to finish alone. A
 late answer is not accepted; once the run has stopped waiting, the timeout stands.
+Until that goroutine returns, each further run records the timeout again without
+calling `Check`, so a hung check costs one goroutine, not one per report or tick.
 
 **A cancelled caller is not a timeout.** If the controller's context has already
 been cancelled the check is not invoked at all and the run records

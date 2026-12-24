@@ -3,6 +3,7 @@ package controls_test
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -132,4 +133,83 @@ func TestAsyncCheck_WedgedRefreshFlipsReadiness(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return !c.Readiness().OverallHealthy
 	}, 3*time.Second, 20*time.Millisecond, "wedged async refresh must flip readiness to not-ready")
+}
+
+// A check that is still out is not started again, however often it is asked for,
+// and is asked again once it returns.
+func TestAHungCheckIsNotRunBesideItself(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+
+	var calls atomic.Int64
+
+	c := newDiscardController(t, release)
+
+	require.NoError(t, c.RegisterHealthCheck(controls.HealthCheck{
+		Name: "hung",
+		Check: func(context.Context) controls.CheckResult {
+			calls.Add(1)
+			<-release
+
+			return controls.CheckResult{Status: controls.CheckHealthy}
+		},
+		Timeout: 20 * time.Millisecond,
+		Type:    controls.CheckTypeReadiness,
+	}))
+
+	c.Start()
+
+	for range 50 {
+		require.False(t, c.Readiness().OverallHealthy)
+
+		result, ok := c.GetCheckResult("hung")
+		require.True(t, ok)
+		require.Equal(t, "health check timed out", result.Message)
+	}
+
+	require.Equal(t, int64(1), calls.Load())
+
+	close(release)
+
+	require.Eventually(t, func() bool { return c.Readiness().OverallHealthy }, 5*time.Second, time.Millisecond,
+		"a check that returns must be run again")
+}
+
+func TestReportsAtTheSameTimeEachRunAHealthyCheck(t *testing.T) {
+	t.Parallel()
+
+	const reports = 4
+
+	release := make(chan struct{})
+
+	var running sync.WaitGroup
+
+	running.Add(reports)
+
+	c := newDiscardController(t, release)
+
+	require.NoError(t, c.RegisterHealthCheck(controls.HealthCheck{
+		Name: "slow",
+		Check: func(context.Context) controls.CheckResult {
+			running.Done()
+			running.Wait()
+
+			return controls.CheckResult{Status: controls.CheckHealthy}
+		},
+		Timeout: 5 * time.Second,
+		Type:    controls.CheckTypeReadiness,
+	}))
+
+	c.Start()
+
+	healthy := make(chan bool, reports)
+
+	for range reports {
+		go func() { healthy <- c.Readiness().OverallHealthy }()
+	}
+
+	for range reports {
+		require.True(t, <-healthy)
+	}
 }

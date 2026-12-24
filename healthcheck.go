@@ -22,6 +22,8 @@ type healthCheckEntry struct {
 	cancel     context.CancelFunc
 	// onPanic is set at registration and never changed (spec 0009 D11).
 	onPanic panicReporter
+	// abandoned counts runs that outlived their timeout and have not returned.
+	abandoned atomic.Int64
 }
 
 // runCheck executes the health check with the configured timeout and stores the
@@ -50,9 +52,15 @@ func (e *healthCheckEntry) runCheck(parentCtx context.Context) {
 	// is read gives two different answers for the same call. It also spares the
 	// consumer's check from being handed a context that is dead on arrival.
 	if parentCtx.Err() != nil {
-		result := cancelledResult()
-		result.Timestamp = time.Now()
-		e.lastResult.Store(&result)
+		e.record(cancelledResult())
+
+		return
+	}
+
+	// Another run would hang beside the one still out, one more goroutine for
+	// every report or tick.
+	if e.abandoned.Load() > 0 {
+		e.record(timedOutOrCancelled(parentCtx))
 
 		return
 	}
@@ -67,8 +75,16 @@ func (e *healthCheckEntry) runCheck(parentCtx context.Context) {
 
 	done := make(chan CheckResult, 1)
 
+	// Whichever of the check's return and the timeout comes second settles the
+	// count.
+	var settled atomic.Bool
+
 	go func() {
 		done <- e.callCheck(ctx)
+
+		if settled.Swap(true) {
+			e.abandoned.Add(-1)
+		}
 	}()
 
 	var result CheckResult
@@ -81,8 +97,18 @@ func (e *healthCheckEntry) runCheck(parentCtx context.Context) {
 		// two different outcomes for the same call, and it would report a check
 		// that blew its deadline as healthy on whichever runs win it.
 		result = timedOutOrCancelled(parentCtx)
+
+		e.abandoned.Add(1)
+
+		if settled.Swap(true) {
+			e.abandoned.Add(-1)
+		}
 	}
 
+	e.record(result)
+}
+
+func (e *healthCheckEntry) record(result CheckResult) {
 	result.Timestamp = time.Now()
 	e.lastResult.Store(&result)
 }

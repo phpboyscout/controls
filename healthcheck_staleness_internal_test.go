@@ -87,3 +87,26 @@ func TestFreshAsyncCache_PassesReadiness(t *testing.T) {
 
 	assert.True(t, c.Readiness().OverallHealthy, "fresh async cache must pass readiness")
 }
+
+// Two reports can overlap: one run hangs and the other records healthy after it.
+func TestAHungRunReplacesAHealthyResultRecordedAfterIt(t *testing.T) {
+	t.Parallel()
+
+	recorded := time.Now().Add(-time.Minute)
+
+	entry := &healthCheckEntry{
+		check: HealthCheck{
+			Name:  "db",
+			Check: func(context.Context) CheckResult { return CheckResult{Status: CheckHealthy} },
+		},
+	}
+	entry.lastResult.Store(&CheckResult{Status: CheckHealthy, Timestamp: recorded})
+	entry.abandoned.Store(1)
+
+	entry.runCheck(t.Context())
+
+	result := entry.lastResult.Load()
+	assert.Equal(t, CheckUnhealthy, result.Status)
+	assert.Equal(t, "health check timed out", result.Message)
+	assert.True(t, result.Timestamp.After(recorded), "an old timestamp would read as stale")
+}
