@@ -119,3 +119,43 @@ func TestALosingStartReportsAPanicInRelease(t *testing.T) {
 	require.ErrorIs(t, err, controls.ErrGenerationRunning)
 	require.ErrorIs(t, err, controls.ErrPanicked)
 }
+
+func TestReleaseWaitsForAProbeInProgress(t *testing.T) {
+	t.Parallel()
+
+	var released atomic.Bool
+
+	probing, finish := make(chan struct{}), make(chan struct{})
+	g := &controls.Generational[*run]{
+		Build:   build,
+		Release: func(context.Context, *run) error { released.Store(true); return nil },
+		Probe: func(*run) error {
+			close(probing)
+			<-finish
+
+			if released.Load() {
+				return errors.New("probed a released generation")
+			}
+
+			return nil
+		},
+	}
+
+	require.NoError(t, g.Start(context.Background()))
+
+	probed, stopped := make(chan error, 1), make(chan error, 1)
+
+	go func() { probed <- g.Healthy() }()
+
+	<-probing
+
+	go func() { stopped <- g.Stop(context.Background()) }()
+
+	require.Eventually(t, func() bool { return g.Generation() == 0 }, 5*time.Second, time.Millisecond)
+	time.Sleep(50 * time.Millisecond) // long enough for a Release that does not wait
+	close(finish)
+
+	require.NoError(t, <-probed)
+	require.NoError(t, <-stopped)
+	require.True(t, released.Load())
+}

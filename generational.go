@@ -247,7 +247,8 @@ func (g *Generational[R]) Healthy() error {
 		return nil
 	}
 
-	return g.Probe(inst.value)
+	// Under a lease, so Release waits for the probe, as long as the stop budget lasts.
+	return g.Use(g.Probe)
 }
 
 // Generation is the current generation's number, or zero when none is live. It

@@ -52,7 +52,7 @@ type Generational[R any] struct {
 |---|---|---|
 | `Build` | yes | Called once per `Start`, outside any lock, with the `Start` caller's context. Everything it acquires that needs releasing must be reachable from the `R` it returns, or it leaks. That obligation is the whole contract this type places on a consumer. |
 | `Release` | yes | Called once per generation, with a context bounded to `ReleaseAttempt` per attempt (see below). It must be **idempotent**, and it must be **safe to run beside a lease that outlived the stop budget**, because such a lease is disowned rather than waited for. A `nil` return means every resource is gone, and that is the only thing that permits the next `Start`. |
-| `Probe` | no | Called by `Healthy` with the live value. `nil` means always healthy while a generation is live. |
+| `Probe` | no | Called by `Healthy` with the live value. `nil` means always healthy while a generation is live. It holds a lease like `Use`, so `Release` waits for it within the stop budget. |
 | `ReleaseAttempt` | no | The budget each call to `Release` gets. Zero **or negative** selects 250ms: zero because that is what an omitted field holds, negative because an already-expired context is one `Release` could never satisfy, and every later `Start` would then be refused. Set it when `Release` legitimately needs longer, a TLS close over a slow link or a client library with its own drain, rather than making `Release` return early. |
 
 The zero value is not usable: a nil `Build` or `Release` is called and panics.
