@@ -1,5 +1,26 @@
 # Changelog
 
+## [v0.9.4](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.4)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.3...v0.9.4)
+
+### Notes
+
+- A negative duration in a RestartPolicy now selects that field's default, as zero does.
+
+- A health check that has timed out and not returned is no longer called again until it does. Its reports say it timed out.
+
+- A Generational's Release now waits for a Healthy probe of the same generation, for as long as the budget given to Stop lasts.
+
+- A panic in a Generational's Release no longer ends the process. After a Stop, a Release that fails at once is retried every ReleaseAttempt rather than in a loop. When Stop returns ErrStopTimeout, the last failed attempt's error is joined to it.
+
+### Bug Fixes
+
+- treat a negative restart duration as unset ([9287212](https://gitlab.com/phpboyscout/go/controls/-/commit/9287212f09290b4385becc003bb30bea2dad730b))
+- do not run a hung health check beside itself ([bdc0888](https://gitlab.com/phpboyscout/go/controls/-/commit/bdc088888012e6c75d2210280dd3b57476f2ffd6))
+- hold a lease while Generational.Healthy probes ([c25929a](https://gitlab.com/phpboyscout/go/controls/-/commit/c25929a0603e180ff5ab826147c27639ffd71c94))
+- survive a Release that panics, and pace one that fails ([1db197c](https://gitlab.com/phpboyscout/go/controls/-/commit/1db197cb91c2904033c84788f37ac2dc50a13e38))
+
 ## [v0.9.3](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.3)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.2...v0.9.3)
