@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.9.5](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.5)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.4...v0.9.5)
+
+### Bug Fixes
+
+- **deps**: update module gitlab.com/phpboyscout/go/errors to v0.4.2 ([17f7d85](https://gitlab.com/phpboyscout/go/controls/-/commit/17f7d85c9bbcf6aa5c7c27dc3a2cca7aec04112c))
+
 ## [v0.9.4](https://gitlab.com/phpboyscout/go/controls/-/releases/v0.9.4)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/go/controls/-/compare/v0.9.3...v0.9.4)
